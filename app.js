@@ -42,7 +42,7 @@
   const icon = (name, filled) =>
     `<svg viewBox="0 0 24 24" fill="${filled ? "currentColor" : "none"}" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${PATHS[name] || PATHS.heart}</svg>`;
 
-  const NGOS = [
+  const FALLBACK_NGOS = [
     { name: "Akshaya Patra Foundation", monogram: "AP", color: "#b45309", causes: ["Food", "Children"], cause: "Food / Children", city: "Bengaluru · across India",
       desc: "Serves hot, nutritious mid-day meals to children in government schools so no child is deprived of education because of hunger.",
       fact: "Implements the PM POSHAN school meal programme across 16 states and 3 union territories.",
@@ -72,7 +72,6 @@
       fact: "Home to around 2,000 animal residents at any given time: dogs, cats, cattle, birds and more.",
       url: "https://bluecrossofindia.org/Ways-To-Help.html", linkLabel: "Ways to help" }
   ];
-  const CAUSES = ["All", "Food", "Children", "Elders", "Environment", "Animals", "Clothing & dignity", "Health", "Education"];
   const PROMPTS = [
     "Share one kind thing someone did for you that you never forgot.",
     "Thank a person who made your ordinary day lighter.",
@@ -170,6 +169,59 @@
   let eventFilter = "All";
   let feedFilter = "All";
   let ngoCause = "All";
+  /* NGOs come from Supabase public.ngos (all rows, ordered by cause, name);
+     the hard-coded list above is only a fallback if that fetch fails/empty. */
+  const NGO_CAUSE_ORDER = ["Food", "Children/Education", "Elderly", "Animals", "Environment",
+    "Health/Medical", "Women empowerment", "Disability", "Clothing/Relief", "Rural development"];
+  const NGO_CAUSE_ALIASES = {
+    "food": "Food", "food/children": "Food",
+    "children": "Children/Education", "education": "Children/Education",
+    "children/education": "Children/Education",
+    "elders": "Elderly", "elderly": "Elderly", "senior citizens": "Elderly",
+    "animals": "Animals", "animal welfare": "Animals",
+    "environment": "Environment",
+    "health": "Health/Medical", "medical": "Health/Medical", "health/medical": "Health/Medical",
+    "women": "Women empowerment", "women empowerment": "Women empowerment",
+    "disability": "Disability",
+    "clothing": "Clothing/Relief", "clothing & dignity": "Clothing/Relief",
+    "clothing/relief": "Clothing/Relief", "relief": "Clothing/Relief",
+    "rural development": "Rural development", "rural": "Rural development"
+  };
+  /* "Children / Education" and "Children/Education" (and friends) are one cause. */
+  const normalizeCause = (c) => {
+    const key = String(c || "").trim().toLowerCase().replace(/\s*\/\s*/g, "/").replace(/\s+/g, " ");
+    return NGO_CAUSE_ALIASES[key] || String(c || "").trim().replace(/\s*\/\s*/g, "/");
+  };
+  const NGO_COLORS = ["#b45309", "#3e7c4f", "#9d2c4a", "#7c4a9d", "#0f766e",
+                      "#2f7d32", "#2563eb", "#c2410c", "#a21caf", "#0369a1"];
+  const ngoMonogram = (name) => String(name || "GS").replace(/^the\s+/i, "")
+    .split(/[^A-Za-z0-9]+/).filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join("") || "GS";
+  const ngoColor = (name, cause) => {
+    const i = NGO_CAUSE_ORDER.indexOf(cause);
+    if (i >= 0) return NGO_COLORS[i % NGO_COLORS.length];
+    let h = 0; for (const ch of String(name || "")) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+    return NGO_COLORS[h % NGO_COLORS.length];
+  };
+  /* One shape for DB rows and fallback entries alike. */
+  function normalizeNgo(r) {
+    const rawCauses = Array.isArray(r.causes) && r.causes.length ? r.causes : [r.cause];
+    const causes = [...new Set(rawCauses.map(normalizeCause).filter(Boolean))];
+    const cause = causes[0] || "";
+    return {
+      id: r.id || null, name: r.name || "", causes, cause,
+      city: r.city || "", desc: r.description || r.desc || "", fact: r.fact || "",
+      url: r.url || "", linkLabel: r.linkLabel || "Visit official site",
+      verified: r.verified !== false,
+      monogram: r.monogram || ngoMonogram(r.name),
+      color: r.color || ngoColor(r.name, cause)
+    };
+  }
+  let ngos = FALLBACK_NGOS.map(normalizeNgo);
+  const ngoCauseList = () => [...new Set(ngos.flatMap((n) => n.causes))].sort((a, b) => {
+    const ia = NGO_CAUSE_ORDER.indexOf(a), ib = NGO_CAUSE_ORDER.indexOf(b);
+    if (ia !== -1 || ib !== -1) return (ia === -1 ? 99 : ia) - (ib === -1 ? 99 : ib);
+    return a.localeCompare(b);
+  });
   let popped = null;            // "postIndex|kind" for heart-pop animation
   const openComments = new Set();
   const CATEGORIES = ["All", ...KINDS.map((k) => k.value)];
@@ -327,7 +379,8 @@
     if (!sb) { renderAll(); return; }
     const [p, ev] = await Promise.all([
       sb.from("posts").select("*, profiles(name), reactions(kind,user_id), comments(id,body,created_at,profiles(name))").order("created_at", { ascending: false }).limit(50),
-      sb.from("events").select("*, profiles(name), event_interests(user_id)").order("created_at", { ascending: false }).limit(50)
+      sb.from("events").select("*, profiles(name), event_interests(user_id)").order("created_at", { ascending: false }).limit(50),
+      loadNgos()
     ]);
     if (!p.error) posts = p.data.map((r) => ({ id: r.id, type: r.post_type, text: r.body, image: r.image_url,
       author: r.profiles?.name || "Good Soul", at: r.created_at,
@@ -571,43 +624,73 @@
   });
 
   // ---------- NGOs ----------
+  /* Load every NGO row from Supabase; keep the fallback list on error/empty. */
+  async function loadNgos() {
+    if (!sb) return;
+    try {
+      const { data, error } = await sb.from("ngos")
+        .select("id, name, cause, city, description, url, verified")
+        .order("cause", { ascending: true })
+        .order("name", { ascending: true })
+        .range(0, 999);
+      if (error || !data || !data.length) return;
+      ngos = data.map(normalizeNgo);
+      if (ngoCause !== "All" && !ngoCauseList().includes(ngoCause)) ngoCause = "All";
+      if (user) {  // reflect follows already saved for this account
+        const { data: mine } = await sb.from("ngo_follows")
+          .select("ngo_id, ngos(name)").eq("user_id", user.id);
+        if (mine && mine.length) {
+          follows = [...new Set([...follows, ...mine.map((r) => r.ngos?.name).filter(Boolean)])];
+          store.set("follows", follows);
+        }
+      }
+    } catch { /* keep fallback list */ }
+  }
   function renderNgos() {
-    $("ngoCauseFilters").innerHTML = CAUSES.map((c) =>
-      `<button type="button" class="pill leaf ${ngoCause === c ? "on" : ""}" data-cause="${esc(c)}" aria-pressed="${ngoCause === c}">${esc(c)}</button>`).join("");
+    const causes = ngoCauseList();
+    if (ngoCause !== "All" && !causes.includes(ngoCause)) ngoCause = "All";
+    const countFor = (c) => c === "All" ? ngos.length : ngos.filter((n) => n.causes.includes(c)).length;
+    $("ngoCauseFilters").innerHTML = ["All", ...causes].map((c) =>
+      `<button type="button" class="pill leaf ${ngoCause === c ? "on" : ""}" data-cause="${esc(c)}" aria-pressed="${ngoCause === c}">${esc(c)} (${countFor(c)})</button>`).join("");
     document.querySelectorAll("[data-cause]").forEach((b) => b.addEventListener("click", () => { ngoCause = b.dataset.cause; renderNgos(); }));
-    const q = $("ngoSearch").value.toLowerCase();
-    const visible = NGOS.filter((n) =>
+    const q = $("ngoSearch").value.trim().toLowerCase();
+    const visible = ngos.filter((n) =>
       (ngoCause === "All" || n.causes.includes(ngoCause)) &&
-      (n.name + " " + n.cause + " " + n.city + " " + n.desc).toLowerCase().includes(q));
+      (!q || (n.name + " " + n.causes.join(" ") + " " + n.city + " " + n.desc).toLowerCase().includes(q)));
     $("ngos").innerHTML = visible.length ? visible.map((n) => `
       <article class="ngo-card">
         <div class="ngo-head">
           <span class="ngo-mono" style="background:${esc(n.color)}" aria-hidden="true">${esc(n.monogram)}</span>
           <div style="min-width:0;flex:1">
-            <h2>${esc(n.name)}<span class="verified" title="Verified organisation">${icon("badge")}</span></h2>
-            <p class="ngo-place">${icon("mapPin")}${esc(n.city)}</p>
+            <h2>${esc(n.name)}${n.verified ? `<span class="verified" title="Verified organisation">${icon("badge")}</span>` : ""}</h2>
+            ${n.city ? `<p class="ngo-place">${icon("mapPin")}${esc(n.city)}</p>` : ""}
           </div>
         </div>
         <div class="ngo-causes">${n.causes.map((c) => `<span class="chip leaf">${esc(c)}</span>`).join("")}</div>
-        <p class="ngo-desc">${esc(n.desc)}</p>
-        <p class="ngo-fact">${esc(n.fact)}</p>
+        ${n.desc ? `<p class="ngo-desc">${esc(n.desc)}</p>` : ""}
+        ${n.fact ? `<p class="ngo-fact">${esc(n.fact)}</p>` : ""}
         <div class="ngo-actions">
-          <button type="button" class="btn follow-btn ${follows.includes(n.name) ? "done" : ""}" data-follow="${esc(n.name)}" aria-pressed="${follows.includes(n.name)}">
+          <button type="button" class="btn follow-btn ${follows.includes(n.name) ? "done" : ""}" data-follow="${esc(n.name)}"${n.id ? ` data-follow-id="${esc(n.id)}"` : ""} aria-pressed="${follows.includes(n.name)}">
             ${follows.includes(n.name) ? icon("check") + "Following" : icon("heart") + "Follow"}</button>
-          <a class="btn site-btn" href="${esc(n.url)}" target="_blank" rel="noopener">${esc(n.linkLabel)}${icon("external")}</a>
+          ${n.url ? `<a class="btn site-btn" href="${esc(n.url)}" target="_blank" rel="noopener">${esc(n.linkLabel)}${icon("external")}</a>` : ""}
         </div>
       </article>`).join("")
       : emptyState("compass", "No organisations match that search",
           "Try another cause or place — or clear the search to see everyone doing good here.");
     document.querySelectorAll("[data-follow]").forEach((b) => b.addEventListener("click", async () => {
       const name = b.dataset.follow;
-      follows = follows.includes(name) ? follows.filter((x) => x !== name) : [...follows, name];
+      const nowFollowing = !follows.includes(name);
+      follows = nowFollowing ? [...follows, name] : follows.filter((x) => x !== name);
       store.set("follows", follows); renderNgos(); renderStats();
       if (sb && user) {
-        const { data } = await sb.from("ngos").select("id").eq("name", name).single();
-        if (data) follows.includes(name)
-          ? await sb.from("ngo_follows").insert({ user_id: user.id, ngo_id: data.id })
-          : await sb.from("ngo_follows").delete().match({ user_id: user.id, ngo_id: data.id });
+        let ngoId = b.dataset.followId || null;  // DB rows carry their id
+        if (!ngoId) {  // fallback entry: resolve id by name
+          const { data } = await sb.from("ngos").select("id").eq("name", name).maybeSingle();
+          ngoId = data?.id || null;
+        }
+        if (ngoId) nowFollowing
+          ? await sb.from("ngo_follows").insert({ user_id: user.id, ngo_id: ngoId })
+          : await sb.from("ngo_follows").delete().match({ user_id: user.id, ngo_id: ngoId });
       }
     }));
   }
