@@ -1,9 +1,19 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="dark">
 <head>
 <meta charset="UTF-8">
 <meta name="color-scheme" content="dark">
 <meta name="theme-color" content="#1d1216">
+<script>
+/* Theme: dark is the default on opening, always (device setting ignored).
+   Only a saved choice from the footer toggle can switch to light.
+   Runs before the stylesheet so there is no flash of the wrong theme. */
+(function(){try{var t=localStorage.getItem("gs_theme")==="light"?"light":"dark";
+document.documentElement.dataset.theme=t;
+document.querySelector('meta[name="color-scheme"]').content=t;
+document.querySelector('meta[name="theme-color"]').content=t==="light"?"#fff6f2":"#1d1216";
+}catch(e){document.documentElement.dataset.theme="dark";}})();
+</script>
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>Good Soul — Spread Love & Kindness</title>
 <meta name="description" content="A free platform for spreading love, kindness events, NGO connection, free tuition and old-item giveaways.">
@@ -178,7 +188,15 @@
     </section>
   </section>
 
-  <footer>Good Soul — free for everyone, always. Made to spread love.</footer>
+  <footer>
+    <p class="footer-tagline">Good Soul — free for everyone, always. Made to spread love.</p>
+    <button id="themeToggle" class="theme-toggle" type="button" role="switch" aria-checked="false" aria-label="Light mode">
+      <svg class="theme-icon icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+      <svg class="theme-icon icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
+      <span id="themeToggleLabel">Light mode</span>
+      <span class="theme-switch" aria-hidden="true"><span class="theme-knob"></span></span>
+    </button>
+  </footer>
 </main>
 
 <nav class="bottom-nav tabs" aria-label="Good Soul sections" role="tablist">

@@ -1,9 +1,11 @@
 # Good Soul ❤️
 
-> 🔒 **Design is frozen — dark prototype, always.** The appearance must always
-> match the dark prototype (no light mode, regardless of device setting) —
-> see [DESIGN.md](DESIGN.md). Run `node check-design.js` before every push;
-> it must pass. New features reuse the existing tokens/components only.
+> 🔒 **Design is frozen — prototype appearance, dark by default.** The site
+> always opens in the dark prototype look (device setting ignored); light is
+> available only via the theme toggle below the footer tagline, using the
+> prototype light tokens — see [DESIGN.md](DESIGN.md). Run
+> `node check-design.js` before every push; it must pass. New features reuse
+> the existing tokens/components only.
 
 A free social platform for spreading love and emotional connection: inspiring posts,
 kindness events (food/medical supplies, medical camps, free online tuition, old-item

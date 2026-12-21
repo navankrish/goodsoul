@@ -11,6 +11,29 @@
   if (!sb) document.getElementById("setupBanner").classList.remove("hidden");
 
   const $ = (id) => document.getElementById(id);
+
+  /* Theme toggle (below the footer tagline): DARK is the default on
+     opening, always — device setting is ignored. Light only when the
+     user switches it on; the choice persists in localStorage. The
+     inline script in index.html applies a saved choice before paint. */
+  function applyTheme(theme, persist) {
+    const t = theme === "light" ? "light" : "dark";
+    document.documentElement.dataset.theme = t;
+    const scheme = document.querySelector('meta[name="color-scheme"]');
+    if (scheme) scheme.content = t;
+    const colour = document.querySelector('meta[name="theme-color"]');
+    if (colour) colour.content = t === "light" ? "#fff6f2" : "#1d1216";
+    const btn = $("themeToggle");
+    if (btn) {
+      btn.setAttribute("aria-checked", String(t === "light"));
+      $("themeToggleLabel").textContent = t === "light" ? "Dark mode" : "Light mode";
+    }
+    if (persist) { try { localStorage.setItem("gs_theme", t); } catch {} }
+    return t;
+  }
+  applyTheme(document.documentElement.dataset.theme, false);
+  $("themeToggle").addEventListener("click", () =>
+    applyTheme(document.documentElement.dataset.theme === "light" ? "dark" : "light", true));
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const store = {
     get(k, d) { try { return JSON.parse(localStorage.getItem("gs_" + k)) ?? d; } catch { return d; } },
