@@ -1,5 +1,9 @@
 # Good Soul ❤️
 
+> 🔒 **Design is frozen.** The appearance must always match the prototype —
+> see [DESIGN.md](DESIGN.md). Run `node check-design.js` before every push;
+> it must pass. New features reuse the existing tokens/components only.
+
 A free social platform for spreading love and emotional connection: inspiring posts,
 kindness events (food/medical supplies, medical camps, free online tuition, old-item
 giveaways), NGO directory, reactions, comments, follows and help pledges.
