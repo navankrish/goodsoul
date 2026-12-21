@@ -1,6 +1,7 @@
 # Good Soul ❤️
 
-> 🔒 **Design is frozen.** The appearance must always match the prototype —
+> 🔒 **Design is frozen — dark prototype, always.** The appearance must always
+> match the dark prototype (no light mode, regardless of device setting) —
 > see [DESIGN.md](DESIGN.md). Run `node check-design.js` before every push;
 > it must pass. New features reuse the existing tokens/components only.
 
