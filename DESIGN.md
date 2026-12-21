@@ -103,8 +103,9 @@ in light theme. Card/nav/dialog shadows are `--shadow-card`/`--shadow-nav`/
   pink Share pill with dark text.
 - **Feed:** dark post cards, filter pills, warm empty state
   "Your feed is waiting for its first heartbeat" on dark surface.
-- **NGOs:** large white serif heading, dark search pill, location filter as a
-  dark surface pill select with mint pin + dark "Clear filters" pill, cause
+- **NGOs:** large white serif heading, dark search pill, state + city filters
+  as dark surface pill selects with mint pin + dark "Clear filters" pill
+  (state first, city options narrow to the chosen state), cause
   pills dark with mint-green selected pill (dark text), dark plum NGO cards
   with thin `--border` outline, coloured monogram tile (e.g. orange "AP"),
   mint verified badge, dark-green cause chips, mint Follow pill (dark text),
@@ -132,8 +133,8 @@ in light theme. Card/nav/dialog shadows are `--shadow-card`/`--shadow-nav`/
    and never move/remove the footer theme toggle — light exists only through
    it, with the frozen light tokens above.
 2. **New features reuse existing tokens/components only** (`.card`, `.pill`,
-   `.btn`, `.badge`, `.chip`, token variables). Example: the NGO location
-   filter is a dark surface pill select with mint pin and leaf focus — that
+   `.btn`, `.badge`, `.chip`, token variables). Example: the NGO state/city
+   filters are dark surface pill selects with mint pin and leaf focus — that
    is the pattern.
 3. **Never hard-code new colours** in CSS/JS. Use `var(--…)` tokens. The only
    permitted literal colours are the frozen dark + light token definitions,
@@ -155,4 +156,6 @@ light/dark to forced dark, with all functionality (101 Tamil Nadu NGOs,
 location filter, auth, posts, events) unchanged. Updated again the same day
 at the owner's request: dark remains the opening default, with a dark/light
 toggle below the footer tagline switching to the prototype light theme;
-choice persists per visitor.
+choice persists per visitor. NGO directory later grew to all-India
+(361 verified NGOs, every state/UT) with a state filter above the city
+filter — same pill-select pattern, appearance unchanged.

@@ -192,6 +192,8 @@
   let eventFilter = "All";
   let feedFilter = "All";
   let ngoCause = "All";
+  const ALL_NGO_STATES = "All states";
+  let ngoState = ALL_NGO_STATES;
   const ALL_NGO_LOCATIONS = "All locations";
   let ngoLocation = ALL_NGO_LOCATIONS;
   /* NGOs come from Supabase public.ngos (all rows, ordered by cause, name);
@@ -227,6 +229,18 @@
     let h = 0; for (const ch of String(name || "")) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
     return NGO_COLORS[h % NGO_COLORS.length];
   };
+  /* Fallback entries carry no state column: derive it from the city text
+     where it is unambiguous, else leave blank (shown under All states only). */
+  const NGO_CITY_STATES = { "Bengaluru": "Karnataka", "Mumbai": "Maharashtra",
+    "New Delhi": "Delhi", "Delhi": "Delhi", "Chennai": "Tamil Nadu" };
+  const deriveNgoState = (r) => {
+    if (r.state && String(r.state).trim()) return String(r.state).trim();
+    const city = String(r.city || "");
+    for (const [place, state] of Object.entries(NGO_CITY_STATES))
+      if (city.includes(place)) return state;
+    if (city.includes("Tamil Nadu")) return "Tamil Nadu";
+    return "";
+  };
   /* One shape for DB rows and fallback entries alike. */
   function normalizeNgo(r) {
     const rawCauses = Array.isArray(r.causes) && r.causes.length ? r.causes : [r.cause];
@@ -234,7 +248,7 @@
     const cause = causes[0] || "";
     return {
       id: r.id || null, name: r.name || "", causes, cause,
-      city: r.city || "",
+      city: r.city || "", state: deriveNgoState(r),
       /* Filter bucket: "Chennai, Tamil Nadu" / "Bengaluru · across India" -> city;
          DB values like "Hosur/Krishnagiri", "Tamil Nadu", "Many cities" stay whole. */
       location: String(r.city || "").split(/[·,]/)[0].trim(),
@@ -251,8 +265,14 @@
     if (ia !== -1 || ib !== -1) return (ia === -1 ? 99 : ia) - (ib === -1 ? 99 : ib);
     return a.localeCompare(b);
   });
-  /* Every location present in the loaded data, A-Z (incl. "Many cities"/"Tamil Nadu"). */
-  const ngoLocationList = () => [...new Set(ngos.map((n) => n.location).filter(Boolean))]
+  /* Every state/UT present in the loaded data, A-Z. */
+  const ngoStateList = () => [...new Set(ngos.map((n) => n.state).filter(Boolean))]
+    .sort((a, b) => a.localeCompare(b));
+  /* Cities present in the loaded data, A-Z — narrowed to the chosen state
+     when one is selected (incl. buckets like "Many cities"/"Tamil Nadu"). */
+  const ngoLocationList = () => [...new Set(ngos
+    .filter((n) => ngoState === ALL_NGO_STATES || n.state === ngoState)
+    .map((n) => n.location).filter(Boolean))]
     .sort((a, b) => a.localeCompare(b));
   /* Sorted view: by cause (canonical order), then name A-Z — so a chosen
      location reads neatly grouped by cause. */
@@ -670,13 +690,14 @@
     if (!sb) return;
     try {
       const { data, error } = await sb.from("ngos")
-        .select("id, name, cause, city, description, url, verified")
+        .select("id, name, cause, city, state, description, url, verified")
         .order("cause", { ascending: true })
         .order("name", { ascending: true })
-        .range(0, 999);
+        .range(0, 1999);
       if (error || !data || !data.length) return;
       ngos = data.map(normalizeNgo);
       if (ngoCause !== "All" && !ngoCauseList().includes(ngoCause)) ngoCause = "All";
+      if (ngoState !== ALL_NGO_STATES && !ngoStateList().includes(ngoState)) ngoState = ALL_NGO_STATES;
       if (ngoLocation !== ALL_NGO_LOCATIONS && !ngoLocationList().includes(ngoLocation)) ngoLocation = ALL_NGO_LOCATIONS;
       if (user) {  // reflect follows already saved for this account
         const { data: mine } = await sb.from("ngo_follows")
@@ -691,36 +712,47 @@
   function renderNgos() {
     const causes = ngoCauseList();
     if (ngoCause !== "All" && !causes.includes(ngoCause)) ngoCause = "All";
+    const states = ngoStateList();
+    if (ngoState !== ALL_NGO_STATES && !states.includes(ngoState)) ngoState = ALL_NGO_STATES;
     const locations = ngoLocationList();
     if (ngoLocation !== ALL_NGO_LOCATIONS && !locations.includes(ngoLocation)) ngoLocation = ALL_NGO_LOCATIONS;
+    const inState = (n) => ngoState === ALL_NGO_STATES || n.state === ngoState;
     const countFor = (c) => c === "All" ? ngos.length : ngos.filter((n) => n.causes.includes(c)).length;
-    const countIn = (loc) => loc === ALL_NGO_LOCATIONS ? ngos.length
-      : ngos.filter((n) => n.location === loc).length;
+    const countInState = (st) => st === ALL_NGO_STATES ? ngos.length
+      : ngos.filter((n) => n.state === st).length;
+    /* City counts are within the chosen state, so they add up to its total. */
+    const countIn = (loc) => ngos.filter((n) => inState(n) &&
+      (loc === ALL_NGO_LOCATIONS || n.location === loc)).length;
+    $("ngoState").innerHTML = [ALL_NGO_STATES, ...states].map((st) =>
+      `<option value="${esc(st)}"${ngoState === st ? " selected" : ""}>${esc(st)} (${countInState(st)})</option>`).join("");
     $("ngoLocation").innerHTML = [ALL_NGO_LOCATIONS, ...locations].map((loc) =>
       `<option value="${esc(loc)}"${ngoLocation === loc ? " selected" : ""}>${esc(loc)} (${countIn(loc)})</option>`).join("");
     $("ngoCauseFilters").innerHTML = ["All", ...causes].map((c) =>
       `<button type="button" class="pill leaf ${ngoCause === c ? "on" : ""}" data-cause="${esc(c)}" aria-pressed="${ngoCause === c}">${esc(c)} (${countFor(c)})</button>`).join("");
     document.querySelectorAll("[data-cause]").forEach((b) => b.addEventListener("click", () => { ngoCause = b.dataset.cause; renderNgos(); }));
     const q = $("ngoSearch").value.trim().toLowerCase();
-    /* Location, cause and search all combine (AND); result sorted by cause, then name. */
+    /* State, city, cause and search all combine (AND); sorted by cause, then name. */
     const visible = sortNgos(ngos.filter((n) =>
+      inState(n) &&
       (ngoLocation === ALL_NGO_LOCATIONS || n.location === ngoLocation) &&
       (ngoCause === "All" || n.causes.includes(ngoCause)) &&
-      (!q || (n.name + " " + n.causes.join(" ") + " " + n.city + " " + n.desc).toLowerCase().includes(q))));
+      (!q || (n.name + " " + n.causes.join(" ") + " " + n.city + " " + n.state + " " + n.desc).toLowerCase().includes(q))));
     $("ngoResultCount").textContent =
       `Showing ${visible.length} of ${ngos.length} organisation${ngos.length === 1 ? "" : "s"}` +
-      (ngoLocation !== ALL_NGO_LOCATIONS ? ` in ${ngoLocation}` : "") +
+      (ngoLocation !== ALL_NGO_LOCATIONS
+        ? ` in ${ngoLocation}${ngoState !== ALL_NGO_STATES ? ", " + ngoState : ""}`
+        : ngoState !== ALL_NGO_STATES ? ` in ${ngoState}` : "") +
       (ngoCause !== "All" ? ` · ${ngoCause}` : "") +
       " · sorted by cause, then name";
     $("ngoClearFilters").disabled =
-      ngoLocation === ALL_NGO_LOCATIONS && ngoCause === "All" && !q;
+      ngoState === ALL_NGO_STATES && ngoLocation === ALL_NGO_LOCATIONS && ngoCause === "All" && !q;
     $("ngos").innerHTML = visible.length ? visible.map((n) => `
       <article class="ngo-card">
         <div class="ngo-head">
           <span class="ngo-mono" style="background:${esc(n.color)}" aria-hidden="true">${esc(n.monogram)}</span>
           <div style="min-width:0;flex:1">
             <h2>${esc(n.name)}${n.verified ? `<span class="verified" title="Verified organisation">${icon("badge")}</span>` : ""}</h2>
-            ${n.city ? `<p class="ngo-place">${icon("mapPin")}${esc(n.city)}</p>` : ""}
+            ${n.city || n.state ? `<p class="ngo-place">${icon("mapPin")}${esc(n.city && n.state && !n.city.includes(n.state) ? n.city + ", " + n.state : n.city || n.state)}</p>` : ""}
           </div>
         </div>
         <div class="ngo-causes">${n.causes.map((c) => `<span class="chip leaf">${esc(c)}</span>`).join("")}</div>
@@ -733,7 +765,7 @@
         </div>
       </article>`).join("")
       : emptyState("compass", "No organisations match those filters",
-          "Try another location or cause — or clear the filters to see everyone doing good here.");
+          "Try another state, city or cause — or clear the filters to see everyone doing good here.");
     document.querySelectorAll("[data-follow]").forEach((b) => b.addEventListener("click", async () => {
       const name = b.dataset.follow;
       const nowFollowing = !follows.includes(name);
@@ -752,9 +784,14 @@
     }));
   }
   $("ngoSearch").addEventListener("input", renderNgos);
+  /* Choosing a state resets the city, whose options then narrow to that state. */
+  $("ngoState").addEventListener("change", (e) => {
+    ngoState = e.target.value; ngoLocation = ALL_NGO_LOCATIONS; renderNgos();
+  });
   $("ngoLocation").addEventListener("change", (e) => { ngoLocation = e.target.value; renderNgos(); });
   $("ngoClearFilters").addEventListener("click", () => {
-    ngoLocation = ALL_NGO_LOCATIONS; ngoCause = "All"; $("ngoSearch").value = "";
+    ngoState = ALL_NGO_STATES; ngoLocation = ALL_NGO_LOCATIONS;
+    ngoCause = "All"; $("ngoSearch").value = "";
     renderNgos();
   });
 

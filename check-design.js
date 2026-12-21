@@ -129,6 +129,9 @@ check("hero.webp unchanged (prototype file)",
 
 /* 6. Functionality that must survive restyle attempts */
 check("NGO location filter present", has(html, 'id="ngoLocation"') && has(js, "ngoLocation"));
+check("NGO state filter present (above city, same pill pattern)",
+  has(html, 'id="ngoState"') && html.indexOf('id="ngoState"') < html.indexOf('id="ngoLocation"') &&
+  has(js, "ngoState") && has(js, "state, description"));
 check("NGOs load from Supabase", has(js, 'from("ngos")'));
 
 console.log(failures === 0

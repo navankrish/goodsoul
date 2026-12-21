@@ -139,10 +139,19 @@ document.querySelector('meta[name="theme-color"]').content=t==="light"?"#fff6f2"
       <input id="ngoSearch" type="search" placeholder="Search by name, cause or place…">
     </div>
     <div class="ngo-location-row">
-      <label class="ngo-location-label" for="ngoLocation">Location</label>
+      <label class="ngo-location-label" for="ngoState">State</label>
       <div class="location-select-wrap">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>
-        <select id="ngoLocation" aria-label="Filter NGOs by location">
+        <select id="ngoState" aria-label="Filter NGOs by state or union territory">
+          <option value="All states">All states</option>
+        </select>
+      </div>
+    </div>
+    <div class="ngo-location-row">
+      <label class="ngo-location-label" for="ngoLocation">City</label>
+      <div class="location-select-wrap">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>
+        <select id="ngoLocation" aria-label="Filter NGOs by city">
           <option value="All locations">All locations</option>
         </select>
       </div>

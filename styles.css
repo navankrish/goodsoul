@@ -153,6 +153,7 @@ textarea:focus,input:focus{border-color:var(--accent)}
 
 /* NGO location filter */
 .ngo-location-row{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem;margin-top:1rem;min-width:0}
+.ngo-location-row+.ngo-location-row{margin-top:.5rem}
 .ngo-location-label{font-size:14px;font-weight:600;color:var(--text);white-space:nowrap}
 .location-select-wrap{position:relative;flex:1 1 13rem;min-width:min(13rem,100%);max-width:100%}
 .location-select-wrap>svg{position:absolute;left:1rem;top:50%;transform:translateY(-50%);width:1.125rem;height:1.125rem;color:var(--leaf);pointer-events:none}
