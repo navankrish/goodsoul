@@ -169,6 +169,8 @@
   let eventFilter = "All";
   let feedFilter = "All";
   let ngoCause = "All";
+  const ALL_NGO_LOCATIONS = "All locations";
+  let ngoLocation = ALL_NGO_LOCATIONS;
   /* NGOs come from Supabase public.ngos (all rows, ordered by cause, name);
      the hard-coded list above is only a fallback if that fetch fails/empty. */
   const NGO_CAUSE_ORDER = ["Food", "Children/Education", "Elderly", "Animals", "Environment",
@@ -209,7 +211,11 @@
     const cause = causes[0] || "";
     return {
       id: r.id || null, name: r.name || "", causes, cause,
-      city: r.city || "", desc: r.description || r.desc || "", fact: r.fact || "",
+      city: r.city || "",
+      /* Filter bucket: "Chennai, Tamil Nadu" / "Bengaluru · across India" -> city;
+         DB values like "Hosur/Krishnagiri", "Tamil Nadu", "Many cities" stay whole. */
+      location: String(r.city || "").split(/[·,]/)[0].trim(),
+      desc: r.description || r.desc || "", fact: r.fact || "",
       url: r.url || "", linkLabel: r.linkLabel || "Visit official site",
       verified: r.verified !== false,
       monogram: r.monogram || ngoMonogram(r.name),
@@ -221,6 +227,18 @@
     const ia = NGO_CAUSE_ORDER.indexOf(a), ib = NGO_CAUSE_ORDER.indexOf(b);
     if (ia !== -1 || ib !== -1) return (ia === -1 ? 99 : ia) - (ib === -1 ? 99 : ib);
     return a.localeCompare(b);
+  });
+  /* Every location present in the loaded data, A-Z (incl. "Many cities"/"Tamil Nadu"). */
+  const ngoLocationList = () => [...new Set(ngos.map((n) => n.location).filter(Boolean))]
+    .sort((a, b) => a.localeCompare(b));
+  /* Sorted view: by cause (canonical order), then name A-Z — so a chosen
+     location reads neatly grouped by cause. */
+  const sortNgos = (list) => [...list].sort((a, b) => {
+    const ia = NGO_CAUSE_ORDER.indexOf(a.cause), ib = NGO_CAUSE_ORDER.indexOf(b.cause);
+    const byCause = (ia === -1 ? 99 : ia) - (ib === -1 ? 99 : ib);
+    if (byCause) return byCause;
+    if (ia === -1 && a.cause !== b.cause) return a.cause.localeCompare(b.cause);
+    return a.name.localeCompare(b.name);
   });
   let popped = null;            // "postIndex|kind" for heart-pop animation
   const openComments = new Set();
@@ -636,6 +654,7 @@
       if (error || !data || !data.length) return;
       ngos = data.map(normalizeNgo);
       if (ngoCause !== "All" && !ngoCauseList().includes(ngoCause)) ngoCause = "All";
+      if (ngoLocation !== ALL_NGO_LOCATIONS && !ngoLocationList().includes(ngoLocation)) ngoLocation = ALL_NGO_LOCATIONS;
       if (user) {  // reflect follows already saved for this account
         const { data: mine } = await sb.from("ngo_follows")
           .select("ngo_id, ngos(name)").eq("user_id", user.id);
@@ -649,14 +668,29 @@
   function renderNgos() {
     const causes = ngoCauseList();
     if (ngoCause !== "All" && !causes.includes(ngoCause)) ngoCause = "All";
+    const locations = ngoLocationList();
+    if (ngoLocation !== ALL_NGO_LOCATIONS && !locations.includes(ngoLocation)) ngoLocation = ALL_NGO_LOCATIONS;
     const countFor = (c) => c === "All" ? ngos.length : ngos.filter((n) => n.causes.includes(c)).length;
+    const countIn = (loc) => loc === ALL_NGO_LOCATIONS ? ngos.length
+      : ngos.filter((n) => n.location === loc).length;
+    $("ngoLocation").innerHTML = [ALL_NGO_LOCATIONS, ...locations].map((loc) =>
+      `<option value="${esc(loc)}"${ngoLocation === loc ? " selected" : ""}>${esc(loc)} (${countIn(loc)})</option>`).join("");
     $("ngoCauseFilters").innerHTML = ["All", ...causes].map((c) =>
       `<button type="button" class="pill leaf ${ngoCause === c ? "on" : ""}" data-cause="${esc(c)}" aria-pressed="${ngoCause === c}">${esc(c)} (${countFor(c)})</button>`).join("");
     document.querySelectorAll("[data-cause]").forEach((b) => b.addEventListener("click", () => { ngoCause = b.dataset.cause; renderNgos(); }));
     const q = $("ngoSearch").value.trim().toLowerCase();
-    const visible = ngos.filter((n) =>
+    /* Location, cause and search all combine (AND); result sorted by cause, then name. */
+    const visible = sortNgos(ngos.filter((n) =>
+      (ngoLocation === ALL_NGO_LOCATIONS || n.location === ngoLocation) &&
       (ngoCause === "All" || n.causes.includes(ngoCause)) &&
-      (!q || (n.name + " " + n.causes.join(" ") + " " + n.city + " " + n.desc).toLowerCase().includes(q)));
+      (!q || (n.name + " " + n.causes.join(" ") + " " + n.city + " " + n.desc).toLowerCase().includes(q))));
+    $("ngoResultCount").textContent =
+      `Showing ${visible.length} of ${ngos.length} organisation${ngos.length === 1 ? "" : "s"}` +
+      (ngoLocation !== ALL_NGO_LOCATIONS ? ` in ${ngoLocation}` : "") +
+      (ngoCause !== "All" ? ` · ${ngoCause}` : "") +
+      " · sorted by cause, then name";
+    $("ngoClearFilters").disabled =
+      ngoLocation === ALL_NGO_LOCATIONS && ngoCause === "All" && !q;
     $("ngos").innerHTML = visible.length ? visible.map((n) => `
       <article class="ngo-card">
         <div class="ngo-head">
@@ -675,8 +709,8 @@
           ${n.url ? `<a class="btn site-btn" href="${esc(n.url)}" target="_blank" rel="noopener">${esc(n.linkLabel)}${icon("external")}</a>` : ""}
         </div>
       </article>`).join("")
-      : emptyState("compass", "No organisations match that search",
-          "Try another cause or place — or clear the search to see everyone doing good here.");
+      : emptyState("compass", "No organisations match those filters",
+          "Try another location or cause — or clear the filters to see everyone doing good here.");
     document.querySelectorAll("[data-follow]").forEach((b) => b.addEventListener("click", async () => {
       const name = b.dataset.follow;
       const nowFollowing = !follows.includes(name);
@@ -695,6 +729,11 @@
     }));
   }
   $("ngoSearch").addEventListener("input", renderNgos);
+  $("ngoLocation").addEventListener("change", (e) => { ngoLocation = e.target.value; renderNgos(); });
+  $("ngoClearFilters").addEventListener("click", () => {
+    ngoLocation = ALL_NGO_LOCATIONS; ngoCause = "All"; $("ngoSearch").value = "";
+    renderNgos();
+  });
 
   // ---------- Profile ----------
   function renderProfileHead() {

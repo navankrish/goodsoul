@@ -146,6 +146,18 @@ textarea:focus,input:focus{border-color:var(--accent)}
 .search-wrap input{width:100%;border:1px solid var(--border);background:var(--surface);color:var(--text);border-radius:999px;padding:.75rem 1rem .75rem 3rem;font-size:16px;outline:none}
 .search-wrap input:focus{border-color:var(--leaf)}
 
+/* NGO location filter */
+.ngo-location-row{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem;margin-top:1rem;min-width:0}
+.ngo-location-label{font-size:14px;font-weight:600;color:var(--text);white-space:nowrap}
+.location-select-wrap{position:relative;flex:1 1 13rem;min-width:min(13rem,100%);max-width:100%}
+.location-select-wrap>svg{position:absolute;left:1rem;top:50%;transform:translateY(-50%);width:1.125rem;height:1.125rem;color:var(--leaf);pointer-events:none}
+.location-select-wrap::after{content:"";position:absolute;right:1.125rem;top:50%;width:.5rem;height:.5rem;border-right:2px solid var(--dim);border-bottom:2px solid var(--dim);transform:translateY(-70%) rotate(45deg);pointer-events:none}
+.location-select-wrap select{width:100%;max-width:100%;appearance:none;-webkit-appearance:none;border:1px solid var(--border);background:var(--surface);color:var(--text);border-radius:999px;padding:.625rem 2.75rem .625rem 2.625rem;font-size:16px;font-weight:500;outline:none;cursor:pointer;text-overflow:ellipsis}
+.location-select-wrap select:focus{border-color:var(--leaf)}
+.ngo-clear{flex:none;min-height:2.5rem;cursor:pointer;white-space:nowrap}
+.ngo-clear:disabled{opacity:.45;cursor:default}
+.ngo-result-count{margin:.875rem 0 0;font-size:14px;color:var(--dim)}
+
 /* Post / event cards */
 .post-card,.event-card{overflow:hidden;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);box-shadow:0 1px 2px rgba(46,26,34,.05)}
 .card-head{display:flex;align-items:flex-start;gap:.75rem;padding:1rem 1rem 0}
