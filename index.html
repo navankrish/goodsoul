@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Good Soul — Spread Love & Kindness</title>
+<meta name="description" content="A free platform for spreading love, kindness events, NGO connection, free tuition and old-item giveaways.">
+<link rel="stylesheet" href="styles.css">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="config.js"></script>
+</head>
+<body>
+<header class="topbar">
+  <div class="brand"><span class="heart">♥</span> Good Soul</div>
+  <nav class="tabs" role="tablist">
+    <button data-tab="feed" class="active">Feed</button>
+    <button data-tab="events">Events</button>
+    <button data-tab="ngos">NGOs</button>
+    <button data-tab="profile">Profile</button>
+  </nav>
+  <button id="authBtn" class="btn ghost">Sign in</button>
+</header>
+
+<div id="setupBanner" class="banner hidden">
+  <strong>Demo mode:</strong> Supabase is not configured yet, so data is saved only in this browser.
+  Add your keys in <code>config.js</code> — see README.md — to make it live for everyone.
+</div>
+
+<main>
+  <section id="tab-feed" class="tab active">
+    <div class="prompt card">
+      <h2>Today's kindness prompt</h2>
+      <p id="dailyPrompt"></p>
+    </div>
+    <form id="postForm" class="card">
+      <h3>Share with love</h3>
+      <select id="postType">
+        <option>Kindness story</option><option>Gratitude</option>
+        <option>Inspiration</option><option>Help needed</option><option>NGO update</option>
+      </select>
+      <textarea id="postText" rows="3" placeholder="Share a kind moment, gratitude, inspiration, or help needed..." required></textarea>
+      <input id="postImage" type="url" placeholder="Photo URL (optional)">
+      <button class="btn primary" type="submit">Post</button>
+    </form>
+    <div id="feed"></div>
+  </section>
+
+  <section id="tab-events" class="tab">
+    <h2>Kindness events & giving</h2>
+    <div class="chips" id="eventFilters"></div>
+    <form id="eventForm" class="card">
+      <h3>Share an event / giveaway</h3>
+      <select id="eventCategory">
+        <option>Food supplies</option><option>Medical camp</option><option>Medical supplies</option>
+        <option>Free online tuition</option><option>Old-item giveaway</option><option>Other kindness</option>
+      </select>
+      <input id="eventTitle" placeholder="Title" required>
+      <textarea id="eventDesc" rows="2" placeholder="Details: who it is for, quantity/seats, condition if giveaway..."></textarea>
+      <div class="row">
+        <input id="eventDate" type="date">
+        <input id="eventCity" placeholder="City / Online">
+        <input id="eventPlace" placeholder="Venue / pickup place / meeting link">
+      </div>
+      <input id="eventContact" placeholder="How to join / contact">
+      <button class="btn primary" type="submit">Publish — completely free</button>
+    </form>
+    <div id="events"></div>
+  </section>
+
+  <section id="tab-ngos" class="tab">
+    <h2>NGO directory</h2>
+    <input id="ngoSearch" class="search" placeholder="Search NGOs by name, cause or city...">
+    <div id="ngos" class="grid"></div>
+  </section>
+
+  <section id="tab-profile" class="tab">
+    <div class="card">
+      <h2>Your profile</h2>
+      <p id="profileStatus" class="muted"></p>
+      <form id="profileForm">
+        <input id="profileName" placeholder="Your name">
+        <input id="profileCity" placeholder="Your city">
+        <textarea id="profileBio" rows="2" placeholder="A line about you"></textarea>
+        <button class="btn primary" type="submit">Save profile</button>
+      </form>
+      <div id="profileStats" class="stats"></div>
+      <h3>The Good Soul promise</h3>
+      <ul class="promise">
+        <li>Only love, kindness and emotional connection.</li>
+        <li>Everything shared here is genuinely free.</li>
+        <li>No hate, no negativity, no popularity competition.</li>
+        <li>Medical supplies: only safe, sealed, in-date items, shared responsibly.</li>
+      </ul>
+    </div>
+  </section>
+</main>
+
+<dialog id="authDialog">
+  <form id="authForm" method="dialog">
+    <h3 id="authTitle">Sign in</h3>
+    <input id="authName" placeholder="Your name (sign up only)">
+    <input id="authEmail" type="email" placeholder="Email" required>
+    <input id="authPassword" type="password" placeholder="Password" required minlength="6">
+    <p id="authMsg" class="muted"></p>
+    <button class="btn primary" id="authSubmit" type="submit">Sign in</button>
+    <button class="btn ghost" id="authToggle" type="button">New here? Create account</button>
+    <button class="btn ghost" id="authClose" type="button">Close</button>
+  </form>
+</dialog>
+
+<footer>Good Soul — free for everyone, always. Made to spread love.</footer>
+<script src="app.js"></script>
+</body>
+</html>
