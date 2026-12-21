@@ -438,17 +438,36 @@
   // ---------- Data loading ----------
   async function loadRemote() {
     if (!sb) { renderAll(); return; }
+    // No FK from posts/comments/events to profiles, so PostgREST cannot embed
+    // profiles(name) (it 400s and the feed renders empty). Fetch rows plainly,
+    // then map author names from a separate profiles query by user_id.
     const [p, ev] = await Promise.all([
-      sb.from("posts").select("*, profiles(name), reactions(kind,user_id), comments(id,body,created_at,profiles(name))").order("created_at", { ascending: false }).limit(50),
-      sb.from("events").select("*, profiles(name), event_interests(user_id)").order("created_at", { ascending: false }).limit(50),
+      sb.from("posts").select("*, reactions(kind,user_id), comments(id,body,created_at,user_id)").order("created_at", { ascending: false }).limit(50),
+      sb.from("events").select("*, event_interests(user_id)").order("created_at", { ascending: false }).limit(50),
       loadNgos()
     ]);
-    if (!p.error) posts = p.data.map((r) => ({ id: r.id, type: r.post_type, text: r.body, image: r.image_url,
-      author: r.profiles?.name || "Good Soul", at: r.created_at,
+    if (p.error) console.error("Good Soul: posts failed to load", p.error);
+    if (ev.error) console.error("Good Soul: events failed to load", ev.error);
+    const postRows = p.error ? [] : (p.data || []);
+    const eventRows = ev.error ? [] : (ev.data || []);
+    const authorIds = [...new Set([
+      ...postRows.map((r) => r.user_id),
+      ...postRows.flatMap((r) => (r.comments || []).map((c) => c.user_id)),
+      ...eventRows.map((r) => r.user_id)
+    ].filter(Boolean))];
+    const names = {};
+    if (authorIds.length) {
+      const prof = await sb.from("profiles").select("id,name").in("id", authorIds);
+      if (prof.error) console.error("Good Soul: author profiles failed to load", prof.error);
+      else (prof.data || []).forEach((r) => { if (r.name) names[r.id] = r.name; });
+    }
+    const authorOf = (uid) => names[uid] || "Good Soul";
+    if (!p.error) posts = postRows.map((r) => ({ id: r.id, type: r.post_type, text: r.body, image: r.image_url,
+      author: authorOf(r.user_id), at: r.created_at,
       reactions: (r.reactions || []).map((x) => x.kind), myReactions: (r.reactions || []).filter((x) => user && x.user_id === user.id).map((x) => x.kind),
-      comments: (r.comments || []).map((c) => ({ author: c.profiles?.name || "Good Soul", text: c.body })) }));
-    if (!ev.error) events = ev.data.map((r) => ({ id: r.id, category: r.category, title: r.title, desc: r.description,
-      date: r.event_date, city: r.city, place: r.place, contact: r.contact, author: r.profiles?.name || "Good Soul",
+      comments: (r.comments || []).map((c) => ({ author: authorOf(c.user_id), text: c.body })) }));
+    if (!ev.error) events = eventRows.map((r) => ({ id: r.id, category: r.category, title: r.title, desc: r.description,
+      date: r.event_date, city: r.city, place: r.place, contact: r.contact, author: authorOf(r.user_id),
       interested: (r.event_interests || []).length, mine: !!(user && (r.event_interests || []).some((x) => x.user_id === user.id)) }));
     renderAll();
   }
