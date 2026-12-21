@@ -2,113 +2,205 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>Good Soul — Spread Love & Kindness</title>
 <meta name="description" content="A free platform for spreading love, kindness events, NGO connection, free tuition and old-item giveaways.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700&family=DM+Serif+Display&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="styles.css">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="config.js"></script>
 </head>
 <body>
-<header class="topbar">
-  <div class="brand"><span class="heart">♥</span> Good Soul</div>
-  <nav class="tabs" role="tablist">
-    <button data-tab="feed" class="active">Feed</button>
-    <button data-tab="events">Events</button>
-    <button data-tab="ngos">NGOs</button>
-    <button data-tab="profile">Profile</button>
-  </nav>
-  <button id="authBtn" class="btn ghost">Sign in</button>
-</header>
+<main class="shell">
+  <header class="topbar">
+    <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/></svg></span>
+    <span class="brand-name">Good Soul</span>
+    <span class="tagline">only love lives here</span>
+    <button id="authBtn" class="btn auth-btn" type="button">Sign in</button>
+  </header>
 
-<div id="setupBanner" class="banner hidden">
-  <strong>Demo mode:</strong> Supabase is not configured yet, so data is saved only in this browser.
-  Add your keys in <code>config.js</code> — see README.md — to make it live for everyone.
-</div>
+  <div id="setupBanner" class="banner hidden">
+    <strong>Demo mode:</strong> Supabase is not configured yet, so data is saved only in this browser.
+    Add your keys in <code>config.js</code> — see README.md — to make it live for everyone.
+  </div>
 
-<main>
   <section id="tab-feed" class="tab active">
-    <div class="prompt card">
-      <h2>Today's kindness prompt</h2>
-      <p id="dailyPrompt"></p>
-    </div>
-    <form id="postForm" class="card">
-      <h3>Share with love</h3>
-      <select id="postType">
-        <option>Kindness story</option><option>Gratitude</option>
-        <option>Inspiration</option><option>Help needed</option><option>NGO update</option>
-      </select>
-      <textarea id="postText" rows="3" placeholder="Share a kind moment, gratitude, inspiration, or help needed..." required></textarea>
-      <input id="postImage" type="url" placeholder="Photo URL (optional)">
-      <button class="btn primary" type="submit">Post</button>
+    <section class="hero card-flush" aria-label="Today's kindness prompt">
+      <img src="hero.webp" alt="Illustration of two hands holding a glowing heart at sunrise" class="hero-img">
+      <div class="hero-body">
+        <p class="eyebrow" id="promptEyebrow">Today's kindness prompt</p>
+        <h1 class="font-display hero-prompt" id="dailyPrompt"></h1>
+        <p class="supporting">One small story can carry someone's whole day. Share yours below — this is a place only for love, gratitude and helping hands.</p>
+      </div>
+    </section>
+
+    <section class="events-strip" aria-label="Kindness events and giving" id="eventsStrip"></section>
+
+    <form id="postForm" class="card composer">
+      <div class="composer-head">
+        <span class="avatar" data-avatar aria-hidden="true">G</span>
+        <h2 class="font-display">Share something kind</h2>
+      </div>
+      <div class="pill-row" role="group" aria-label="Post type" id="postTypePills"></div>
+      <input type="hidden" id="postType" value="Kindness story">
+      <label class="sr-only" for="postText">Your post</label>
+      <textarea id="postText" rows="3" placeholder="Share a kind moment — yours, or one you witnessed…" required></textarea>
+      <div id="postPhotoPreview" class="photo-preview hidden">
+        <img alt="Photo you are about to share">
+        <button type="button" id="postPhotoRemove" aria-label="Remove photo">✕</button>
+      </div>
+      <input type="hidden" id="postImage" value="">
+      <div class="composer-actions">
+        <label class="photo-btn" for="postPhotoFile">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 5h6"/><path d="M19 2v6"/><path d="M21 11.5V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h6.5"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/></svg>
+          Add photo
+        </label>
+        <input id="postPhotoFile" type="file" accept="image/jpeg,image/png,image/webp,image/gif" class="sr-only" aria-label="Add a photo">
+        <button class="btn primary share-btn" type="submit" id="postSubmit">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/></svg>
+          Share
+        </button>
+      </div>
+      <p id="postShared" class="shared-msg hidden" role="status">✓ Shared with love.</p>
     </form>
-    <div id="feed"></div>
+
+    <div class="pill-row feed-filters" role="group" aria-label="Filter feed" id="feedFilters"></div>
+    <div id="feed" class="stack"></div>
   </section>
 
   <section id="tab-events" class="tab">
-    <h2>Kindness events & giving</h2>
-    <div class="chips" id="eventFilters"></div>
-    <form id="eventForm" class="card">
-      <h3>Share an event / giveaway</h3>
-      <select id="eventCategory">
-        <option>Food supplies</option><option>Medical camp</option><option>Medical supplies</option>
-        <option>Free online tuition</option><option>Old-item giveaway</option><option>Other kindness</option>
-      </select>
-      <input id="eventTitle" placeholder="Title" required>
-      <textarea id="eventDesc" rows="2" placeholder="Details: who it is for, quantity/seats, condition if giveaway..."></textarea>
-      <div class="row">
-        <input id="eventDate" type="date">
-        <input id="eventCity" placeholder="City / Online">
-        <input id="eventPlace" placeholder="Venue / pickup place / meeting link">
+    <header class="page-head">
+      <h1 class="font-display">Kindness, happening near you</h1>
+      <p>Food drives, medical camps and supplies, free online tuition from someone's passion, and old items finding a new home — every event shared here is free, for whoever genuinely needs it.</p>
+    </header>
+    <form id="eventForm" class="card composer">
+      <div class="composer-head">
+        <span class="avatar" data-avatar aria-hidden="true">G</span>
+        <div>
+          <h2 class="font-display">Share an event, or give something</h2>
+          <p class="muted small">Food, medical help, free tuition, old items — always free, always from the heart.</p>
+        </div>
       </div>
-      <input id="eventContact" placeholder="How to join / contact">
-      <button class="btn primary" type="submit">Publish — completely free</button>
+      <div class="kind-grid" role="group" aria-label="What are you sharing?" id="eventKindPills"></div>
+      <input type="hidden" id="eventCategory" value="Food supplies">
+      <p id="eventKindNote" class="kind-note hidden"></p>
+      <label class="field"><span id="eventTitleLabel">What food are you sharing?</span>
+        <input id="eventTitle" placeholder="e.g. Free hot lunch for 100 people" required></label>
+      <label class="field"><span>Details</span>
+        <textarea id="eventDesc" rows="3" placeholder="What will be served or given, who is organising it, and anything people should know…"></textarea></label>
+      <div class="row2">
+        <label class="field"><span>Date</span><input id="eventDate" type="date"></label>
+        <label class="field"><span>City / town</span><input id="eventCity" placeholder="e.g. Hosur"></label>
+      </div>
+      <label class="field"><span id="eventPlaceLabel">Place / venue</span>
+        <input id="eventPlace" placeholder="e.g. Community hall, near the bus stand"></label>
+      <label class="field"><span id="eventContactLabel">How to join / contact</span>
+        <input id="eventContact" placeholder="e.g. Just walk in, or call/WhatsApp … to volunteer"></label>
+      <p class="hint">Only share contact details you are comfortable making public here.</p>
+      <div class="composer-actions end">
+        <button class="btn leaf-btn share-btn" type="submit">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/></svg>
+          Share it
+        </button>
+      </div>
+      <p id="eventShared" class="shared-msg hidden" role="status">✓ Shared — may it reach exactly who needs it.</p>
     </form>
-    <div id="events"></div>
+    <div class="search-wrap">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+      <label class="sr-only" for="eventSearch">Search events and giving by name, place or city</label>
+      <input id="eventSearch" type="search" placeholder="Search by event, item, place or city…">
+    </div>
+    <div class="pill-row" id="eventFilters" role="group" aria-label="Filter events and giving"></div>
+    <div id="events" class="stack"></div>
   </section>
 
   <section id="tab-ngos" class="tab">
-    <h2>NGO directory</h2>
-    <input id="ngoSearch" class="search" placeholder="Search NGOs by name, cause or city...">
-    <div id="ngos" class="grid"></div>
+    <header class="page-head">
+      <h1 class="font-display">Souls doing good, near and far</h1>
+      <p>Real organisations spreading love in the world. Follow the ones close to your heart, and visit their official sites to volunteer, donate or learn more.</p>
+    </header>
+    <div class="search-wrap">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+      <label class="sr-only" for="ngoSearch">Search NGOs by name, cause or place</label>
+      <input id="ngoSearch" type="search" placeholder="Search by name, cause or place…">
+    </div>
+    <div class="pill-row" id="ngoCauseFilters" role="group" aria-label="Filter by cause"></div>
+    <div id="ngos" class="stack"></div>
+  </section>
+
+  <section id="tab-help" class="tab">
+    <header class="page-head">
+      <h1 class="font-display">Help needed, hearts ready</h1>
+      <p>Ask for help without hesitation, and offer yours without expecting anything back. That's the whole idea of Good Soul.</p>
+    </header>
+    <div id="helpList" class="stack"></div>
   </section>
 
   <section id="tab-profile" class="tab">
-    <div class="card">
-      <h2>Your profile</h2>
-      <p id="profileStatus" class="muted"></p>
-      <form id="profileForm">
-        <input id="profileName" placeholder="Your name">
-        <input id="profileCity" placeholder="Your city">
-        <textarea id="profileBio" rows="2" placeholder="A line about you"></textarea>
-        <button class="btn primary" type="submit">Save profile</button>
+    <div class="card profile-card">
+      <div class="profile-hero">
+        <span class="avatar avatar-lg" data-avatar aria-hidden="true">G</span>
+        <h1 class="font-display" id="profileDisplayName">A good soul</h1>
+        <p id="profileDisplayCity" class="muted hidden"></p>
+        <p id="profileDisplayBio" class="profile-bio">This is your corner of Good Soul. Add your name and a line about your heart below.</p>
+        <p id="profileStatus" class="muted small"></p>
+      </div>
+      <div id="profileStats" class="stats-grid"></div>
+      <form id="profileForm" class="profile-form">
+        <label class="field"><span>Your name</span>
+          <input id="profileName" placeholder="How should good souls know you?"></label>
+        <label class="field"><span>A line about your heart</span>
+          <textarea id="profileBio" rows="2" placeholder="e.g. Here to spread love, one small act at a time."></textarea></label>
+        <label class="field"><span>City</span>
+          <input id="profileCity" placeholder="e.g. Hosur"></label>
+        <button class="btn primary share-btn" type="submit">Save profile</button>
+        <p id="profileSaved" class="shared-msg hidden" role="status">✓ Profile saved.</p>
       </form>
-      <div id="profileStats" class="stats"></div>
-      <h3>The Good Soul promise</h3>
-      <ul class="promise">
-        <li>Only love, kindness and emotional connection.</li>
-        <li>Everything shared here is genuinely free.</li>
-        <li>No hate, no negativity, no popularity competition.</li>
-        <li>Medical supplies: only safe, sealed, in-date items, shared responsibly.</li>
-      </ul>
     </div>
+    <section class="promise-card" aria-label="Kindness guidelines">
+      <h2 class="font-display"><span class="promise-flower" aria-hidden="true">✿</span> The Good Soul promise</h2>
+      <ul class="promise" id="promiseList"></ul>
+    </section>
   </section>
+
+  <footer>Good Soul — free for everyone, always. Made to spread love.</footer>
 </main>
+
+<nav class="bottom-nav tabs" aria-label="Good Soul sections" role="tablist">
+  <button data-tab="feed" class="active" role="tab" aria-current="page">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M9 22V12h6v10"/></svg>
+    Feed</button>
+  <button data-tab="events" role="tab">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="8" width="18" height="4" rx="1"/><path d="M12 8v13"/><path d="M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7"/><path d="M7.5 8a2.5 2.5 0 0 1 0-5C11 3 12 8 12 8s1-5 4.5-5a2.5 2.5 0 0 1 0 5"/></svg>
+    Events</button>
+  <button data-tab="ngos" role="tab">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"/></svg>
+    NGOs</button>
+  <button data-tab="help" role="tab">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 14h2a2 2 0 1 0 0-4h-3c-.6 0-1.1.2-1.4.6L3 16"/><path d="m7 20 1.6-1.4c.3-.4.8-.6 1.4-.6h4c1.1 0 2.1-.4 2.8-1.2l4.6-4.4a2 2 0 0 0-2.75-2.91l-4.2 3.9"/><path d="m2 15 6 6"/><path d="M19.5 12.5 16 9l-3.5 3.5"/></svg>
+    Help</button>
+  <button data-tab="profile" role="tab">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="10" r="3"/><path d="M7 20.7c1.4-1.7 3.1-2.5 5-2.5s3.6.8 5 2.5"/></svg>
+    Profile</button>
+</nav>
 
 <dialog id="authDialog">
   <form id="authForm" method="dialog">
-    <h3 id="authTitle">Sign in</h3>
+    <span class="brand-mark dialog-mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/></svg></span>
+    <h3 id="authTitle" class="font-display">Sign in</h3>
+    <p class="muted small dialog-sub">only love lives here</p>
     <input id="authName" placeholder="Your name (sign up only)">
     <input id="authEmail" type="email" placeholder="Email" required>
     <input id="authPassword" type="password" placeholder="Password" required minlength="6">
-    <p id="authMsg" class="muted"></p>
+    <p id="authMsg" class="muted small"></p>
     <button class="btn primary" id="authSubmit" type="submit">Sign in</button>
     <button class="btn ghost" id="authToggle" type="button">New here? Create account</button>
     <button class="btn ghost" id="authClose" type="button">Close</button>
   </form>
 </dialog>
 
-<footer>Good Soul — free for everyone, always. Made to spread love.</footer>
 <script src="app.js"></script>
 </body>
 </html>
