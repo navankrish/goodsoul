@@ -35,6 +35,38 @@
   $("themeToggle").addEventListener("click", () =>
     applyTheme(document.documentElement.dataset.theme === "light" ? "dark" : "light", true));
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  /* Safe rich text: escape HTML first, then linkify full URLs, www. links,
+     bare domains with a path (e.g. example.org/events) and emails.
+     Links open in a new tab; line breaks are preserved by CSS pre-wrap. */
+  function richText(s) {
+    return esc(s).replace(
+      /(https?:\/\/[^\s<]+|www\.[^\s<]+|[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+\/(?:[^\s<]*[A-Za-z0-9_~%+#/-])|[A-Za-z0-9-]+\.(?:org|com|in|net|co|io|gov|edu)(?:\.[a-z]{2})?|[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,})/g,
+      (m) => {
+        let trail = "";
+        while (/[.,;:!?)]$/.test(m) && !m.endsWith(")")) { trail = m.slice(-1) + trail; m = m.slice(0, -1); }
+        if (m.endsWith(")") && !m.includes("(")) { trail = ")" + trail; m = m.slice(0, -1); }
+        const href = m.includes("@") && !m.includes("/") ? "mailto:" + m
+          : /^https?:\/\//.test(m) ? m : "https://" + m;
+        return `<a class="rich-link" href="${href}" target="_blank" rel="noopener noreferrer">${m}</a>` + trail;
+      });
+  }
+  /* Full source URLs for the 12 events shared 22 Dec 2026, whose stored
+     descriptions named the source without a clickable link. Keyed by title;
+     new events should carry the full URL in their description/contact. */
+  const EVENT_SOURCE_URLS = {
+    "Care Promise Winter Care Blanket Distribution": "https://www.carepromisefoundation.org/news-and-updates",
+    "Mega Tree Plantation Drive Chennai": "https://www.facebook.com/permalink.php?story_fbid=pfbid0hD1K1r2h81HERmmanFc575WcoseJYhGLFsFyYyZpzXcutp3RSk5PWMHDZbCsjkcl&id=100004635125943",
+    "Chennai Mega Blood Donation Camp 2.0": "https://www.instagram.com/p/DhOl8e4ynwR/",
+    "Mega Blood Donation Camp West Punjabi Bagh": "https://www.facebook.com/vipin.garg.374/posts/pfbid02CGkL8g8RKZwWkN78ziHX2kMd8fuvVAQCY5SGdrR5fVGSLjz9dkZeCXHdFxEofCwkl",
+    "Free Medical Check-up Camp Shaheen Bagh": "https://www.instagram.com/p/Dg-N5DeSqPW/",
+    "Blood Donation Camp Devaliya Jaipur": "https://www.instagram.com/p/DhPVz0hGCWZ/",
+    "Girls Hostel and Free Computer AI Training Opening": "https://www.divyangjan.org/",
+    "Mega Blood Donation and Free Health Check-up Ranchi": "https://shreehanumansevasansthan.com/events",
+    "India Health Initiative Medical Camps Hyderabad": "https://www.imrcusa.org/india-health-initiative/",
+    "Care Promise Ann Seva Khichdi Distribution": "https://www.carepromisefoundation.org/news-and-updates",
+    "Voluntary Blood Donation Camp Kolkata": "https://www.facebook.com/madhav.das.204893/posts/pfbid02XfigfR6T6fhWQrmEsXCtxJQ2ysYpCZvZ766kagcxouBQHMpwDrorVsnpQctSbg2fl",
+    "Jindadil Annual Blood Donation Drive Gandhinagar": "https://www.instagram.com/reel/DhIfksWnP2i/"
+  };
   const store = {
     get(k, d) { try { return JSON.parse(localStorage.getItem("gs_" + k)) ?? d; } catch { return d; } },
     set(k, v) { localStorage.setItem("gs_" + k, JSON.stringify(v)); }
@@ -283,7 +315,9 @@
     if (ia === -1 && a.cause !== b.cause) return a.cause.localeCompare(b.cause);
     return a.name.localeCompare(b.name);
   });
-  let popped = null;            // "postIndex|kind" for heart-pop animation
+  let popped = null;
+  let editingPost = -1;
+  let editingEvent = -1;            // "postIndex|kind" for heart-pop animation
   const openComments = new Set();
   const CATEGORIES = ["All", ...KINDS.map((k) => k.value)];
   /* Stored reaction kinds keep their original strings for DB compatibility. */
@@ -462,14 +496,129 @@
       else (prof.data || []).forEach((r) => { if (r.name) names[r.id] = r.name; });
     }
     const authorOf = (uid) => names[uid] || "Good Soul";
-    if (!p.error) posts = postRows.map((r) => ({ id: r.id, type: r.post_type, text: r.body, image: r.image_url,
+    if (!p.error) posts = postRows.map((r) => ({ id: r.id, authorId: r.user_id, type: r.post_type, text: r.body, image: r.image_url,
       author: authorOf(r.user_id), at: r.created_at,
       reactions: (r.reactions || []).map((x) => x.kind), myReactions: (r.reactions || []).filter((x) => user && x.user_id === user.id).map((x) => x.kind),
       comments: (r.comments || []).map((c) => ({ author: authorOf(c.user_id), text: c.body })) }));
-    if (!ev.error) events = eventRows.map((r) => ({ id: r.id, category: r.category, title: r.title, desc: r.description,
+    if (!ev.error) events = eventRows.map((r) => ({ id: r.id, authorId: r.user_id, category: r.category, title: r.title, desc: r.description,
       date: r.event_date, city: r.city, place: r.place, contact: r.contact, author: authorOf(r.user_id),
       interested: (r.event_interests || []).length, mine: !!(user && (r.event_interests || []).some((x) => x.user_id === user.id)) }));
     renderAll();
+  }
+
+
+  /* ---------- Own-content edit/delete ---------- */
+  const isOwn = (item) => sb ? !!(user && item.authorId && item.authorId === user.id) : true;
+  const ownActions = (kind, idx) => `
+    <div class="own-actions">
+      <button type="button" class="own-btn" data-edit-${kind}="${idx}">Edit</button>
+      <button type="button" class="own-btn danger" data-delete-${kind}="${idx}">Delete</button>
+    </div>`;
+  async function deletePost(i) {
+    const p = posts[i];
+    if (!confirm("Delete this post? This cannot be undone.")) return;
+    if (sb) {
+      const { error } = await sb.from("posts").delete().eq("id", p.id).eq("user_id", user.id);
+      if (error) { alert(error.message); return; }
+      editingPost = -1; loadRemote(); return;
+    }
+    posts.splice(i, 1); store.set("posts", posts); editingPost = -1;
+    renderFeed(); renderHelp(); renderStats();
+  }
+  async function deleteEvent(i) {
+    const e = events[i];
+    if (!confirm("Delete this event? This cannot be undone.")) return;
+    if (sb) {
+      const { error } = await sb.from("events").delete().eq("id", e.id).eq("user_id", user.id);
+      if (error) { alert(error.message); return; }
+      editingEvent = -1; loadRemote(); return;
+    }
+    events.splice(i, 1); store.set("events", events); editingEvent = -1;
+    renderEvents(); renderHelp(); renderStrip(); renderStats();
+  }
+  async function savePostEdit(i, form) {
+    const p = posts[i];
+    const text = form.querySelector("[data-edit-post-text]").value.trim();
+    const type = form.querySelector("[data-edit-post-type]").value;
+    if (!text) return;
+    if (sb) {
+      const { error } = await sb.from("posts").update({ body: text, post_type: type })
+        .eq("id", p.id).eq("user_id", user.id);
+      if (error) { alert(error.message); return; }
+      editingPost = -1; loadRemote(); return;
+    }
+    p.text = text; p.type = type; store.set("posts", posts); editingPost = -1;
+    renderFeed(); renderHelp();
+  }
+  async function saveEventEdit(i, form) {
+    const e = events[i];
+    const v = (sel) => form.querySelector(sel).value.trim();
+    const next = { category: v("[data-edit-event-category]"), title: v("[data-edit-event-title]"),
+      desc: v("[data-edit-event-desc]"), date: v("[data-edit-event-date]"),
+      city: v("[data-edit-event-city]"), place: v("[data-edit-event-place]"),
+      contact: v("[data-edit-event-contact]") };
+    if (!next.title) return;
+    if (sb) {
+      const { error } = await sb.from("events").update({ category: next.category, title: next.title,
+        description: next.desc, event_date: next.date || null, city: next.city,
+        place: next.place, contact: next.contact }).eq("id", e.id).eq("user_id", user.id);
+      if (error) { alert(error.message); return; }
+      editingEvent = -1; loadRemote(); return;
+    }
+    Object.assign(e, next); store.set("events", events); editingEvent = -1;
+    renderEvents(); renderHelp(); renderStrip();
+  }
+  function bindOwnActions(root) {
+    root.querySelectorAll("[data-edit-post]").forEach((b) => b.addEventListener("click", () => {
+      editingPost = +b.dataset.editPost; renderFeed(); renderHelp();
+    }));
+    root.querySelectorAll("[data-delete-post]").forEach((b) => b.addEventListener("click", () => deletePost(+b.dataset.deletePost)));
+    root.querySelectorAll("[data-cancel-post-edit]").forEach((b) => b.addEventListener("click", () => {
+      editingPost = -1; renderFeed(); renderHelp();
+    }));
+    root.querySelectorAll("[data-post-edit-form]").forEach((f) => f.addEventListener("submit", (ev) => {
+      ev.preventDefault(); savePostEdit(+f.dataset.postEditForm, f);
+    }));
+    root.querySelectorAll("[data-edit-event]").forEach((b) => b.addEventListener("click", () => {
+      editingEvent = +b.dataset.editEvent; renderEvents(); renderHelp();
+    }));
+    root.querySelectorAll("[data-delete-event]").forEach((b) => b.addEventListener("click", () => deleteEvent(+b.dataset.deleteEvent)));
+    root.querySelectorAll("[data-cancel-event-edit]").forEach((b) => b.addEventListener("click", () => {
+      editingEvent = -1; renderEvents(); renderHelp();
+    }));
+    root.querySelectorAll("[data-event-edit-form]").forEach((f) => f.addEventListener("submit", (ev) => {
+      ev.preventDefault(); saveEventEdit(+f.dataset.eventEditForm, f);
+    }));
+  }
+  /* Structured event details: labelled lines instead of one paragraph.
+     Parses "Label: value." segments and already-labelled lines; adds the
+     full source URL for the Dec 2026 events when the text has none. */
+  function eventDetailsHtml(e, dateText, placeText) {
+    const raw = String(e.desc || "").trim();
+    const fields = {};
+    const rest = [];
+    const labelRe = /(About|Organiser|Organizer|Location|Date\/time|Date|Source|Contact\/how to join|How to join)\s*:\s*/gi;
+    if (labelRe.test(raw)) {
+      const parts = raw.split(/(?=(?:About|Organiser|Organizer|Location|Date\/time|Date|Source|Contact\/how to join|How to join)\s*:)/i);
+      for (const part of parts) {
+        const m = part.match(/^(About|Organiser|Organizer|Location|Date\/time|Date|Source|Contact\/how to join|How to join)\s*:\s*([\s\S]*)$/i);
+        if (m) fields[m[1].toLowerCase()] = m[2].trim().replace(/\.$/, "");
+        else if (part.trim()) rest.push(part.trim());
+      }
+    } else if (raw) rest.push(raw);
+    const sourceUrl = EVENT_SOURCE_URLS[e.title] || "";
+    const rows = [];
+    const about = fields.about || rest.join(" ");
+    if (about) rows.push(["About", about]);
+    if (fields.organiser || fields.organizer) rows.push(["Organiser", fields.organiser || fields.organizer]);
+    rows.push(["Location", fields.location || placeText]);
+    rows.push(["Date / time", fields["date/time"] || fields.date || dateText]);
+    if (sourceUrl) rows.push(["Source", sourceUrl]);
+    else if (fields.source) rows.push(["Source", fields.source]);
+    const join = fields["contact/how to join"] || fields["how to join"] || e.contact;
+    if (join) rows.push(["How to join", join]);
+    return `<dl class="event-details">${rows.filter(([, v]) => v).map(([k, v]) =>
+      `<div class="event-detail"><dt>${esc(k)}</dt><dd>${richText(v)}</dd></div>`).join("")}</dl>`;
   }
 
   // ---------- Feed ----------
@@ -485,7 +634,7 @@
           <div class="who"><b>${esc(name)}</b><span>${esc(relativeTime(p.at))}</span></div>
           <span class="badge ${isHelp ? "leaf" : ""}">${icon(meta.icon)}${esc(p.type)}</span>
         </div>
-        <p class="post-text">${esc(p.text)}</p>
+        ${editingPost === i ? `<form class="edit-form" data-post-edit-form="${i}"><label class="field"><span>Post type</span><select data-edit-post-type>${POST_TYPES.map((t) => `<option value="${esc(t.value)}"${t.value === p.type ? " selected" : ""}>${esc(t.value)}</option>`).join("")}</select></label><label class="field"><span>Your post</span><textarea data-edit-post-text rows="5" required>${esc(p.text)}</textarea></label><div class="own-actions"><button type="submit" class="own-btn primary-own">Save changes</button><button type="button" class="own-btn" data-cancel-post-edit>Cancel</button></div></form>` : `<p class="post-text">${richText(p.text)}</p>`}
         ${p.image ? `<img class="post-img" src="${esc(p.image)}" alt="Photo shared with this post" loading="lazy">` : ""}
         <div class="card-body">
           <div class="reactions">${REACTIONS.map((r) => {
@@ -496,9 +645,10 @@
           }).join("")}
             <button type="button" class="comment-toggle" data-toggle-comments="${i}" aria-expanded="${showComments}">${icon("message")}${(p.comments || []).length ? (p.comments.length + " comment" + (p.comments.length === 1 ? "" : "s")) : "Comment"}</button>
           </div>
+          ${isOwn(p) && editingPost !== i ? ownActions("post", i) : ""}
           ${showComments ? `<div class="comments">
             ${(p.comments || []).length
-              ? p.comments.map((c) => `<div class="comment"><span class="avatar" aria-hidden="true">${esc(initial(c.author))}</span><div class="comment-bubble"><b>${esc(c.author)}</b><p>${esc(c.text)}</p></div></div>`).join("")
+              ? p.comments.map((c) => `<div class="comment"><span class="avatar" aria-hidden="true">${esc(initial(c.author))}</span><div class="comment-bubble"><b>${esc(c.author)}</b><p>${richText(c.text)}</p></div></div>`).join("")
               : `<p class="none">No comments yet — leave the first kind word.</p>`}
             <form class="comment-form" data-comment="${i}">
               <label class="sr-only" for="comment-${i}">Add a kind comment</label>
@@ -510,6 +660,7 @@
       </article>`;
   }
   function bindPostCards(root) {
+    bindOwnActions(root);
     root.querySelectorAll("[data-react]").forEach((b) => b.addEventListener("click", () => react(+b.dataset.react, b.dataset.kind)));
     root.querySelectorAll("[data-toggle-comments]").forEach((b) => b.addEventListener("click", () => {
       const i = +b.dataset.toggleComments;
@@ -634,9 +785,19 @@
           ${dateText ? `<p>${icon("calendar")}${esc(dateText)}</p>` : ""}
           ${placeText ? `<p>${icon("mapPin")}<span>${esc(placeText)}</span></p>` : ""}
         </div>
-        ${e.desc ? `<p class="post-text" style="padding:.75rem 0 0">${esc(e.desc)}</p>` : ""}
+        ${editingEvent === idx ? `<form class="edit-form" data-event-edit-form="${idx}">
+          <label class="field"><span>Category</span><select data-edit-event-category>${KINDS.map((k) => `<option value="${esc(k.value)}"${k.value === e.category ? " selected" : ""}>${esc(k.label)}</option>`).join("")}</select></label>
+          <label class="field"><span>Title</span><input data-edit-event-title value="${esc(e.title)}" required></label>
+          <label class="field"><span>Details (About / Organiser / Source link, one per line)</span><textarea data-edit-event-desc rows="6">${esc(e.desc || "")}</textarea></label>
+          <div class="row2"><label class="field"><span>Date</span><input type="date" data-edit-event-date value="${esc(e.date || "")}"></label>
+          <label class="field"><span>City / town</span><input data-edit-event-city value="${esc(e.city || "")}"></label></div>
+          <label class="field"><span>Place / venue</span><input data-edit-event-place value="${esc(e.place || "")}"></label>
+          <label class="field"><span>How to join / contact</span><input data-edit-event-contact value="${esc(e.contact || "")}"></label>
+          <div class="own-actions"><button type="submit" class="own-btn primary-own">Save changes</button><button type="button" class="own-btn" data-cancel-event-edit>Cancel</button></div>
+        </form>` : eventDetailsHtml(e, dateText, placeText)}
         <div class="chip-row"><span class="chip solid-leaf">Completely free</span></div>
-        ${e.contact ? `<div class="how-box"><p class="how-label">${esc(m.contactLabel)}</p><p class="how-text">${esc(e.contact)}</p></div>` : ""}
+        ${e.contact && editingEvent !== idx ? `<div class="how-box"><p class="how-label">${esc(m.contactLabel)}</p><p class="how-text">${richText(e.contact)}</p></div>` : ""}
+        ${isOwn(e) && editingEvent !== idx ? ownActions("event", idx) : ""}
         <div style="height:1rem"></div>
         <button type="button" class="cta-btn ${mine ? "done" : ""}" data-interest="${idx}" aria-pressed="${!!mine}">
           ${mine ? icon("check") + esc(m.ctaDone) : icon("heart") + esc(m.cta)}
@@ -646,6 +807,7 @@
     </article>`;
   }
   function bindEventCards(root) {
+    bindOwnActions(root);
     root.querySelectorAll("[data-interest]").forEach((b) =>
       b.addEventListener("click", () => pledge(+b.dataset.interest)));
   }
@@ -775,8 +937,8 @@
           </div>
         </div>
         <div class="ngo-causes">${n.causes.map((c) => `<span class="chip leaf">${esc(c)}</span>`).join("")}</div>
-        ${n.desc ? `<p class="ngo-desc">${esc(n.desc)}</p>` : ""}
-        ${n.fact ? `<p class="ngo-fact">${esc(n.fact)}</p>` : ""}
+        ${n.desc ? `<p class="ngo-desc">${richText(n.desc)}</p>` : ""}
+        ${n.fact ? `<p class="ngo-fact">${richText(n.fact)}</p>` : ""}
         <div class="ngo-actions">
           <button type="button" class="btn follow-btn ${follows.includes(n.name) ? "done" : ""}" data-follow="${esc(n.name)}"${n.id ? ` data-follow-id="${esc(n.id)}"` : ""} aria-pressed="${follows.includes(n.name)}">
             ${follows.includes(n.name) ? icon("check") + "Following" : icon("heart") + "Follow"}</button>

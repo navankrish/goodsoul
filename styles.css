@@ -300,3 +300,22 @@ dialog h3{margin:.75rem 0 0;text-align:center;font-size:1.5rem}
 dialog input{margin-bottom:.625rem;padding:.625rem .875rem}
 dialog .btn{width:100%;margin-top:.5rem;padding:.75rem 1rem}
 #authMsg{margin:0;min-height:1.25rem}
+
+/* Clickable links in posts/events/contact (added 22 Dec 2026) */
+.rich-link{color:var(--leaf);font-weight:600;text-decoration:underline;text-underline-offset:2px;overflow-wrap:anywhere}
+.rich-link:focus-visible{outline:2px solid var(--leaf);outline-offset:2px;border-radius:.25rem}
+/* Structured event details: labelled lines, not one paragraph */
+.event-details{margin:.875rem 0 0;display:flex;flex-direction:column;gap:.625rem}
+.event-detail{display:grid;grid-template-columns:6.75rem 1fr;gap:.625rem;align-items:start;min-width:0}
+.event-detail dt{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:var(--dim);padding-top:.2rem}
+.event-detail dd{margin:0;font-size:15px;line-height:1.55;white-space:pre-wrap;overflow-wrap:anywhere;min-width:0}
+@media(max-width:420px){.event-detail{grid-template-columns:1fr;gap:.125rem}}
+/* Author edit/delete */
+.own-actions{display:flex;flex-wrap:wrap;gap:.5rem;margin-top:.875rem}
+.own-btn{border:1px solid var(--border);background:var(--surface-warm);color:var(--text);border-radius:999px;padding:.4375rem 1rem;font-size:14px;font-weight:600;min-height:2.5rem}
+.own-btn.primary-own{background:var(--leaf);color:var(--on-leaf);border-color:var(--leaf)}
+.own-btn.danger{color:var(--accent)}
+.edit-form{margin-top:.75rem}
+.edit-form select{width:100%;border:1px solid var(--border);background:var(--bg);color:var(--text);border-radius:.75rem;padding:.625rem .75rem;font-size:16px;outline:none}
+.post-card .edit-form{margin:.75rem 1rem 0}
+@media(min-width:640px){.post-card .edit-form{margin:.75rem 1.25rem 0}}
